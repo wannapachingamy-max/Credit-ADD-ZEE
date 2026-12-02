@@ -1,3 +1,4 @@
+```html
 <!DOCTYPE html>
 <html lang="th">
 <head>
@@ -614,21 +615,31 @@
         let imageToEdit = null;
 
         document.addEventListener('DOMContentLoaded', async () => {
-            await fetchCreditsFromSupabase();
-            await fetchCoverImagesFromSupabase();
+            await Promise.all([
+                fetchCreditsFromSupabase(),
+                fetchCoverImagesFromSupabase()
+            ]);
             renderStoreView();
         });
 
-        // Fetch data from Supabase 'credits' table
-        async function fetchCreditsFromSupabase() {
+        // Fetch data from Supabase 'credits' table (optimized with category filter & limit to prevent statement timeout)
+        async function fetchCreditsFromSupabase(fetchAllForAdmin = false) {
             const loadingEl = document.getElementById('storeLoading');
-            if (loadingEl) loadingEl.classList.remove('hidden');
+            if (loadingEl && !fetchAllForAdmin) loadingEl.classList.remove('hidden');
 
             try {
-                const { data, error } = await supabaseClient
+                let query = supabaseClient
                     .from('credits')
-                    .select('*')
+                    .select('id, image_url, category, description, created_at')
                     .order('created_at', { ascending: false });
+
+                if (!fetchAllForAdmin) {
+                    query = query.eq('category', currentFilter).limit(40);
+                } else {
+                    query = query.limit(100);
+                }
+
+                const { data, error } = await query;
 
                 if (error) throw error;
 
@@ -641,7 +652,7 @@
                 }));
             } catch (err) {
                 console.error('Error fetching credits:', err.message);
-                showToast('เกิดข้อผิดพลาดในการโหลดข้อมูลเครดิต', 'error');
+                showToast('โหลดข้อมูลช้าหรือเกิดข้อผิดพลาด กรุณาลองรีเฟรชอีกครั้ง', 'error');
                 creditsData = [];
             } finally {
                 if (loadingEl) loadingEl.classList.add('hidden');
@@ -653,7 +664,8 @@
             try {
                 const { data, error } = await supabaseClient
                     .from('site_settings')
-                    .select('*');
+                    .select('key, value')
+                    .in('key', ['cover_new', 'cover_old', 'store_logo']);
 
                 if (!error && data) {
                     data.forEach(setting => {
@@ -779,22 +791,25 @@
                 document.getElementById('adminBtn').classList.remove('hidden');
                 document.getElementById('logoutBtn').classList.add('hidden');
                 updateCategoryStyles();
-                await fetchCreditsFromSupabase();
+                await fetchCreditsFromSupabase(false);
                 renderStoreView();
             } else if (view === 'admin') {
                 document.getElementById('storeView').classList.add('hidden');
                 document.getElementById('adminView').classList.remove('hidden');
                 document.getElementById('adminBtn').classList.add('hidden');
                 document.getElementById('logoutBtn').classList.remove('hidden');
-                await fetchCreditsFromSupabase();
+                await fetchCreditsFromSupabase(true);
                 renderAdminView();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
-        function filterCredits(category) {
+        async function filterCredits(category) {
             currentFilter = category;
             updateCategoryStyles();
+            document.getElementById('galleryGrid').classList.add('hidden');
+            document.getElementById('emptyStoreMessage').classList.add('hidden');
+            await fetchCreditsFromSupabase(false);
             renderStoreView();
         }
         
@@ -1071,7 +1086,7 @@
 
                 const reader = new FileReader();
                 reader.onload = (e) => {
-                    compressImage(e.target.result, 900, 0.75, (compressedDataUrl) => {
+                    compressImage(e.target.result, 650, 0.65, (compressedDataUrl) => {
                         selectedFiles.push(file);
                         processedImages.push(compressedDataUrl);
                         renderPreviews();
@@ -1186,7 +1201,7 @@
 
                 closeModal('uploadModal');
                 document.getElementById('imageDescription').value = '';
-                await fetchCreditsFromSupabase();
+                await fetchCreditsFromSupabase(true);
                 renderAdminView();
                 showToast(`อัปโหลดรูปลง Supabase สำเร็จ`, 'success');
             } catch (err) {
@@ -1226,7 +1241,7 @@
                 if (error) throw error;
 
                 closeModal('editModal');
-                await fetchCreditsFromSupabase();
+                await fetchCreditsFromSupabase(true);
                 renderAdminView();
                 showToast('บันทึกการแก้ไขสำเร็จ', 'success');
             } catch (err) {
@@ -1256,7 +1271,7 @@
                 if (error) throw error;
 
                 closeModal('deleteModal');
-                await fetchCreditsFromSupabase();
+                await fetchCreditsFromSupabase(true);
                 renderAdminView();
                 showToast('ลบรูปภาพสำเร็จ', 'success');
             } catch (err) {
@@ -1365,3 +1380,4 @@
     </script>
 </body>
 </html>
+```
