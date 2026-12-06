@@ -311,6 +311,15 @@
         <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4 sm:gap-6 relative z-10 hidden">
             <!-- Images injected via JS -->
         </div>
+
+        <!-- Load More Button for Store -->
+        <div id="storeLoadMoreContainer" class="hidden text-center mt-10 relative z-10">
+            <button id="storeLoadMoreBtn" onclick="loadMoreStore()" class="btn-bounce bg-white/90 hover:bg-white text-pastel-darkPink border border-pastel-pink px-8 py-3 rounded-full font-medium shadow-soft inline-flex items-center gap-2 focus:outline-none">
+                <i class="fa-solid fa-angles-down"></i>
+                <span id="storeLoadMoreText">โหลดรูปภาพเพิ่มเติม</span>
+                <div id="storeLoadMoreSpinner" class="loader hidden border-pastel-darkPink border-t-transparent w-4 h-4"></div>
+            </button>
+        </div>
         
         <div id="emptyStoreMessage" class="hidden text-center py-20 animate-fade-in-up relative z-10">
             <div class="bg-white/90 backdrop-blur-md rounded-[3rem] p-12 inline-block shadow-sm border border-white/80">
@@ -393,20 +402,37 @@
                 </div>
 
                 <!-- Admin Grid Header -->
-                <div class="flex flex-col sm:flex-row justify-between items-center mb-6 bg-white/90 backdrop-blur-md p-4 rounded-full shadow-sm border border-white/80 px-6">
-                    <h3 class="text-lg font-medium text-gray-700 mb-3 sm:mb-0 flex items-center">
-                        <i class="fa-solid fa-images text-pastel-darkPink mr-2"></i> แกลเลอรีเครดิต 
-                        <span class="bg-pastel-pink/40 text-pastel-darkPink px-3.5 py-1 rounded-full text-sm ml-2 font-semibold shadow-inner">
-                            <span id="totalImageCount">0</span> รูป
-                        </span>
-                    </h3>
-                    <button onclick="openUploadModal()" class="btn-bounce bg-pastel-darkPink text-white hover:bg-[#ff809c] px-6 py-2.5 rounded-full font-medium shadow-md flex items-center focus:outline-none w-full sm:w-auto justify-center">
+                <div class="flex flex-col md:flex-row justify-between items-center mb-6 bg-white/90 backdrop-blur-md p-4 rounded-3xl md:rounded-full shadow-sm border border-white/80 px-6 gap-4">
+                    <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                        <h3 class="text-lg font-medium text-gray-700 flex items-center">
+                            <i class="fa-solid fa-images text-pastel-darkPink mr-2"></i> แกลเลอรีเครดิต 
+                            <span class="bg-pastel-pink/40 text-pastel-darkPink px-3.5 py-1 rounded-full text-sm ml-2 font-semibold shadow-inner">
+                                แสดง <span id="loadedImageCount">0</span> / <span id="totalImageCount">0</span> รูป
+                            </span>
+                        </h3>
+                        <!-- Admin Category Filter -->
+                        <select id="adminCategoryFilter" onchange="changeAdminFilter(this.value)" class="px-4 py-1.5 rounded-full border border-pink-200 text-sm text-gray-700 bg-pink-50/50 focus:outline-none cursor-pointer">
+                            <option value="all">ทั้งหมด</option>
+                            <option value="new">✨ เครดิตใหม่</option>
+                            <option value="old">🕰️ เครดิตเก่า</option>
+                        </select>
+                    </div>
+                    <button onclick="openUploadModal()" class="btn-bounce bg-pastel-darkPink text-white hover:bg-[#ff809c] px-6 py-2.5 rounded-full font-medium shadow-md flex items-center focus:outline-none w-full md:w-auto justify-center">
                         <i class="fa-solid fa-plus mr-2"></i> เพิ่มรูปลงแกลเลอรี
                     </button>
                 </div>
                 
                 <div id="adminGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5">
                     <!-- Admin Gallery Images injected via JS -->
+                </div>
+
+                <!-- Load More Button for Admin -->
+                <div id="adminLoadMoreContainer" class="hidden text-center mt-8">
+                    <button id="adminLoadMoreBtn" onclick="loadMoreAdmin()" class="btn-bounce bg-white hover:bg-pink-50 text-pastel-darkPink border border-pastel-pink px-8 py-2.5 rounded-full font-medium shadow-sm inline-flex items-center gap-2 focus:outline-none">
+                        <i class="fa-solid fa-angles-down"></i>
+                        <span id="adminLoadMoreText">โหลดรูปภาพเพิ่มเติม</span>
+                        <div id="adminLoadMoreSpinner" class="loader hidden border-pastel-darkPink border-t-transparent w-4 h-4"></div>
+                    </button>
                 </div>
 
                 <div id="emptyAdminMessage" class="hidden text-center py-20 bg-white/90 backdrop-blur-sm rounded-[3rem] border border-dashed border-gray-300 shadow-inner">
@@ -595,10 +621,17 @@
         const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJid2xqc29tdnN4dWNzb2Vua2l3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA5NDAxODcsImV4cCI6MjEwNjUxNjE4N30.mfWviPkGZMmCizRywYbuo1ML5xGwjnhYVcgBWt1fm8M';
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+        const PAGE_SIZE = 24; // โหลดทีละ 24 รูป เพื่อความรวดเร็วและแสดงได้ไม่จำกัด
         let currentView = 'store'; 
         let isAdmin = false;
         let creditsData = []; 
         let currentFilter = 'new'; 
+        let adminFilter = 'all';
+        
+        // Pagination States
+        let currentOffset = 0;
+        let totalMatchingCount = 0;
+        let isFetchingMore = false;
         
         let coverImages = {
             new: '',
@@ -615,47 +648,107 @@
 
         document.addEventListener('DOMContentLoaded', async () => {
             await Promise.all([
-                fetchCreditsFromSupabase(),
+                fetchCreditsFromSupabase(false, true),
                 fetchCoverImagesFromSupabase()
             ]);
             renderStoreView();
         });
 
-        // Fetch data from Supabase 'credits' table (optimized with category filter & limit to prevent statement timeout)
-        async function fetchCreditsFromSupabase(fetchAllForAdmin = false) {
+        // Fetch data from Supabase 'credits' table with Pagination
+        async function fetchCreditsFromSupabase(isAdminMode = false, reset = true) {
+            if (isFetchingMore) return;
+            isFetchingMore = true;
+
             const loadingEl = document.getElementById('storeLoading');
-            if (loadingEl && !fetchAllForAdmin) loadingEl.classList.remove('hidden');
+            if (reset) {
+                currentOffset = 0;
+                creditsData = [];
+                if (loadingEl && !isAdminMode) loadingEl.classList.remove('hidden');
+            }
 
             try {
                 let query = supabaseClient
                     .from('credits')
-                    .select('id, image_url, category, description, created_at')
-                    .order('created_at', { ascending: false });
+                    .select('id, image_url, category, description, created_at', { count: 'exact' })
+                    .order('created_at', { ascending: false })
+                    .range(currentOffset, currentOffset + PAGE_SIZE - 1);
 
-                if (!fetchAllForAdmin) {
-                    query = query.eq('category', currentFilter).limit(40);
-                } else {
-                    query = query.limit(100);
+                if (!isAdminMode) {
+                    query = query.eq('category', currentFilter);
+                } else if (adminFilter !== 'all') {
+                    query = query.eq('category', adminFilter);
                 }
 
-                const { data, error } = await query;
+                const { data, count, error } = await query;
 
                 if (error) throw error;
 
-                creditsData = (data || []).map(item => ({
+                if (count !== null) {
+                    totalMatchingCount = count;
+                }
+
+                const mapped = (data || []).map(item => ({
                     id: item.id,
                     dataUrl: item.image_url,
                     category: item.category,
                     timestamp: new Date(item.created_at).getTime(),
                     description: item.description || ''
                 }));
+
+                if (reset) {
+                    creditsData = mapped;
+                } else {
+                    creditsData = [...creditsData, ...mapped];
+                }
+                currentOffset += mapped.length;
+
             } catch (err) {
                 console.error('Error fetching credits:', err.message);
-                showToast('โหลดข้อมูลช้าหรือเกิดข้อผิดพลาด กรุณาลองรีเฟรชอีกครั้ง', 'error');
-                creditsData = [];
+                showToast('โหลดข้อมูลช้าหรือเกิดข้อผิดพลาด กรุณาลองอีกครั้ง', 'error');
             } finally {
+                isFetchingMore = false;
                 if (loadingEl) loadingEl.classList.add('hidden');
             }
+        }
+
+        async function loadMoreStore() {
+            const btn = document.getElementById('storeLoadMoreBtn');
+            const text = document.getElementById('storeLoadMoreText');
+            const spinner = document.getElementById('storeLoadMoreSpinner');
+
+            btn.disabled = true;
+            text.textContent = 'กำลังโหลด...';
+            spinner.classList.remove('hidden');
+
+            await fetchCreditsFromSupabase(false, false);
+            renderStoreView();
+
+            btn.disabled = false;
+            text.textContent = 'โหลดรูปภาพเพิ่มเติม';
+            spinner.classList.add('hidden');
+        }
+
+        async function loadMoreAdmin() {
+            const btn = document.getElementById('adminLoadMoreBtn');
+            const text = document.getElementById('adminLoadMoreText');
+            const spinner = document.getElementById('adminLoadMoreSpinner');
+
+            btn.disabled = true;
+            text.textContent = 'กำลังโหลด...';
+            spinner.classList.remove('hidden');
+
+            await fetchCreditsFromSupabase(true, false);
+            renderAdminView();
+
+            btn.disabled = false;
+            text.textContent = 'โหลดรูปภาพเพิ่มเติม';
+            spinner.classList.add('hidden');
+        }
+
+        async function changeAdminFilter(val) {
+            adminFilter = val;
+            await fetchCreditsFromSupabase(true, true);
+            renderAdminView();
         }
 
         // Fetch category cover images & logo from Supabase 'site_settings' table
@@ -728,7 +821,7 @@
                 });
             };
             reader.readAsDataURL(file);
-            event.target.value = '... existing code ...';
+            event.target.value = '';
         }
 
         async function handleCoverUpload(event, type) {
@@ -790,14 +883,14 @@
                 document.getElementById('adminBtn').classList.remove('hidden');
                 document.getElementById('logoutBtn').classList.add('hidden');
                 updateCategoryStyles();
-                await fetchCreditsFromSupabase(false);
+                await fetchCreditsFromSupabase(false, true);
                 renderStoreView();
             } else if (view === 'admin') {
                 document.getElementById('storeView').classList.add('hidden');
                 document.getElementById('adminView').classList.remove('hidden');
                 document.getElementById('adminBtn').classList.add('hidden');
                 document.getElementById('logoutBtn').classList.remove('hidden');
-                await fetchCreditsFromSupabase(true);
+                await fetchCreditsFromSupabase(true, true);
                 renderAdminView();
             }
             window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -807,8 +900,9 @@
             currentFilter = category;
             updateCategoryStyles();
             document.getElementById('galleryGrid').classList.add('hidden');
+            document.getElementById('storeLoadMoreContainer').classList.add('hidden');
             document.getElementById('emptyStoreMessage').classList.add('hidden');
-            await fetchCreditsFromSupabase(false);
+            await fetchCreditsFromSupabase(false, true);
             renderStoreView();
         }
         
@@ -846,13 +940,14 @@
         function renderStoreView() {
             const grid = document.getElementById('galleryGrid');
             const emptyMsg = document.getElementById('emptyStoreMessage');
-            
-            const filteredData = creditsData.filter(item => item.category === currentFilter);
+            const loadMoreContainer = document.getElementById('storeLoadMoreContainer');
+            const loadMoreText = document.getElementById('storeLoadMoreText');
             
             grid.innerHTML = '';
             
-            if (filteredData.length === 0) {
+            if (creditsData.length === 0) {
                 grid.classList.add('hidden');
+                loadMoreContainer.classList.add('hidden');
                 emptyMsg.classList.remove('hidden');
                 return;
             }
@@ -860,12 +955,12 @@
             grid.classList.remove('hidden');
             emptyMsg.classList.add('hidden');
             
-            viewerImages = filteredData;
+            viewerImages = creditsData;
             
-            filteredData.forEach((item, index) => {
+            creditsData.forEach((item, index) => {
                 const card = document.createElement('div');
                 card.className = `img-hover-zoom bg-white/90 backdrop-blur-sm shadow-sm border border-white cursor-pointer aspect-square relative group animate-fade-in-up rounded-[2rem]`;
-                card.style.animationDelay = `${index * 0.05}s`; 
+                card.style.animationDelay = `${(index % PAGE_SIZE) * 0.03}s`; 
                 card.onclick = () => openImageViewer(index);
                 
                 const img = document.createElement('img');
@@ -886,18 +981,33 @@
                 
                 grid.appendChild(card);
             });
+
+            // Show/hide Load More button
+            if (creditsData.length < totalMatchingCount) {
+                loadMoreContainer.classList.remove('hidden');
+                const remaining = totalMatchingCount - creditsData.length;
+                loadMoreText.textContent = `โหลดรูปภาพเพิ่มเติม (เหลืออีก ${remaining} รูป)`;
+            } else {
+                loadMoreContainer.classList.add('hidden');
+            }
         }
 
         function renderAdminView() {
             const grid = document.getElementById('adminGrid');
             const emptyMsg = document.getElementById('emptyAdminMessage');
+            const loadedEl = document.getElementById('loadedImageCount');
             const countEl = document.getElementById('totalImageCount');
-            if (countEl) countEl.textContent = creditsData.length;
+            const loadMoreContainer = document.getElementById('adminLoadMoreContainer');
+            const loadMoreText = document.getElementById('adminLoadMoreText');
+
+            if (loadedEl) loadedEl.textContent = creditsData.length;
+            if (countEl) countEl.textContent = totalMatchingCount;
             
             grid.innerHTML = '';
             
             if (creditsData.length === 0) {
                 grid.classList.add('hidden');
+                loadMoreContainer.classList.add('hidden');
                 emptyMsg.classList.remove('hidden');
                 return;
             }
@@ -908,11 +1018,12 @@
             creditsData.forEach((item, index) => {
                 const card = document.createElement('div');
                 card.className = 'group relative bg-white rounded-3xl aspect-square overflow-hidden shadow-sm border border-gray-100 animate-fade-in-up';
-                card.style.animationDelay = `${index * 0.02}s`;
+                card.style.animationDelay = `${(index % PAGE_SIZE) * 0.02}s`;
                 
                 const img = document.createElement('img');
                 img.src = item.dataUrl;
                 img.className = 'w-full h-full object-cover transition-transform duration-500 group-hover:scale-110';
+                img.loading = 'lazy';
                 card.appendChild(img);
 
                 const catBadge = document.createElement('span');
@@ -957,6 +1068,14 @@
 
                 grid.appendChild(card);
             });
+
+            if (creditsData.length < totalMatchingCount) {
+                loadMoreContainer.classList.remove('hidden');
+                const remaining = totalMatchingCount - creditsData.length;
+                loadMoreText.textContent = `โหลดรูปภาพเพิ่มเติม (เหลืออีก ${remaining} รูป)`;
+            } else {
+                loadMoreContainer.classList.add('hidden');
+            }
         }
 
         async function toggleAdminLogin() {
@@ -1200,7 +1319,7 @@
 
                 closeModal('uploadModal');
                 document.getElementById('imageDescription').value = '';
-                await fetchCreditsFromSupabase(true);
+                await fetchCreditsFromSupabase(true, true);
                 renderAdminView();
                 showToast(`อัปโหลดรูปลง Supabase สำเร็จ`, 'success');
             } catch (err) {
@@ -1240,7 +1359,7 @@
                 if (error) throw error;
 
                 closeModal('editModal');
-                await fetchCreditsFromSupabase(true);
+                await fetchCreditsFromSupabase(true, true);
                 renderAdminView();
                 showToast('บันทึกการแก้ไขสำเร็จ', 'success');
             } catch (err) {
@@ -1270,7 +1389,7 @@
                 if (error) throw error;
 
                 closeModal('deleteModal');
-                await fetchCreditsFromSupabase(true);
+                await fetchCreditsFromSupabase(true, true);
                 renderAdminView();
                 showToast('ลบรูปภาพสำเร็จ', 'success');
             } catch (err) {
